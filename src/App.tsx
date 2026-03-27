@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "./supabase";
 
 type Word = {
   word: string;
@@ -13,101 +14,66 @@ type Deck = {
 };
 
 export default function App() {
-  const [decks, setDecks] = useState<Deck[]>([
-    {
-      name: "201-250",
-      words: [
-        { word: "Be available", pos: "adj", ipa: "/əˈveɪləbl/", meaning: "có sẵn, có hiệu lực" },
-        { word: "Self-aware", pos: "adj", ipa: "—", meaning: "tự chủ, tự nhận thức" },
-        { word: "Coordination", pos: "n", ipa: "—", meaning: "sự điều phối, phối hợp, sự hợp tác" },
-        { word: "Equipment", pos: "n", ipa: "/ɪˈkwɪpmənt/", meaning: "trang thiết bị" },
-        { word: "Outdated", pos: "adj", ipa: "/ˌaʊtˈdeɪtɪd/", meaning: "lỗi thời, hết thời, cũ" },
-        { word: "Appropriate", pos: "adj", ipa: "/əˈprəʊpriət/", meaning: "phù hợp" },
-        { word: "Identify", pos: "v", ipa: "/aɪˈdentɪfaɪ/", meaning: "nhận diện, nhận dạng, nhận ra" },
-        { word: "Policy", pos: "n", ipa: "/ˈpɒləsi/", meaning: "chính sách" },
-        { word: "Would like to do sth", pos: "v", ipa: "—", meaning: "thích làm gì" },
-        { word: "Attach", pos: "v", ipa: "/əˈtætʃ/", meaning: "đính kèm" },
-        { word: "Innovation", pos: "n", ipa: "—", meaning: "sự đổi mới" },
-        { word: "Reliant on sth", pos: "adj", ipa: "/rɪˈlaɪənt/", meaning: "phụ thuộc, tin nhiệm vào" },
-        { word: "Established", pos: "adj", ipa: "/ɪˈstæblɪʃt/", meaning: "đã được xác minh, đã được thiết lập, được củng cố, có uy tín" },
-        { word: "Appreciation", pos: "n", ipa: "—", meaning: "sự cảm kích" },
-        { word: "Baggage", pos: "n", ipa: "/ˈbæɡɪdʒ/", meaning: "hành lý" },
-        { word: "Appreciate", pos: "v", ipa: "/əˈpriːʃieɪt/", meaning: "cảm kích" },
-        { word: "Compulsory", pos: "adj", ipa: "/kəmˈpʌlsəri/", meaning: "bắt buộc" },
-        { word: "In detail", pos: "phr", ipa: "/ɪn dɪˈteɪl/", meaning: "một cách chi tiết" },
-        { word: "Attendance", pos: "n", ipa: "—", meaning: "sự tham gia, sự có mặt, số người tham dự" },
-        { word: "Reliance", pos: "n", ipa: "/rɪˈlaɪəns/", meaning: "sự phụ thuộc, sự nương tựa, sự tin cậy, sự tín nhiệm" },
-        { word: "Free", pos: "adj", ipa: "/ˈfriː/", meaning: "miễn phí" },
-        { word: "Luggage", pos: "n", ipa: "/ˈlʌɡɪdʒ/", meaning: "hành lý" },
-        { word: "Meticulous", pos: "adj", ipa: "/məˈtɪkjələs/", meaning: "tỉ mỉ" },
-        { word: "Coordinate", pos: "v", ipa: "/kəʊˈɔːdɪneɪt/", meaning: "phối hợp, điều phối" },
-        { word: "Enthusiast", pos: "n", ipa: "/ɪnˈθjuːziæst/", meaning: "người nghiện, tín đồ" },
-        { word: "Obligatory", pos: "adj", ipa: "/əˈblɪɡətəri/", meaning: "bắt buộc" },
-        { word: "A piece of identification", pos: "n", ipa: "/ə piːs əv aɪˌdentɪfɪˈkeɪʃn/", meaning: "một mẫu giấy tờ tùy thân" },
-        { word: "Secure", pos: "adj", ipa: "/sɪˈkjʊə(r)/", meaning: "an toàn, đảm bảo, chắc chắn, kiên cố" },
-        { word: "Innovative", pos: "adj", ipa: "/ˈɪnəveɪtɪv/", meaning: "đột phá, sáng tạo, đổi mới, cách tân" },
-        { word: "Outstanding service", pos: "n", ipa: "—", meaning: "dịch vụ nổi bật" },
-        { word: "Relevant", pos: "adj", ipa: "/ˈreləvənt/", meaning: "phù hợp, liên quan" },
-        { word: "Equip with", pos: "v", ipa: "/ɪˈkwɪp/", meaning: "trang bị với" },
-        { word: "Detail", pos: "n", ipa: "/ˈdiːteɪl/", meaning: "chi tiết" },
-        { word: "Shortage", pos: "n", ipa: "/ˈʃɔːtɪdʒ/", meaning: "sự thiếu hụt" },
-        { word: "Deliberate", pos: "adj", ipa: "/dɪˈlɪbərət/", meaning: "cẩn thận" },
-        { word: "Make provision", pos: "n", ipa: "—", meaning: "chuẩn bị đồ dự trữ" },
-        { word: "Confidential", pos: "adj", ipa: "/ˌkɒnfɪˈdenʃl/", meaning: "bí mật, bảo mật" },
-        { word: "As soon as (possible)", pos: "phr", ipa: "—", meaning: "ngay lập tức, càng sớm càng tốt" },
-        { word: "Proper", pos: "adj", ipa: "/ˈprɒpə(r)/", meaning: "phù hợp" },
-        { word: "Appliances", pos: "n", ipa: "—", meaning: "trang thiết bị, dụng cụ, phụ tùng" },
-        { word: "Facilitate", pos: "v", ipa: "/fəˈsɪlɪteɪt/", meaning: "tạo điều kiện" },
-        { word: "Bold", pos: "adj", ipa: "/bəʊld/", meaning: "dũng cảm, gan dạ, táo bạo" },
-        { word: "Pave", pos: "v", ipa: "/peɪv/", meaning: "lát (gạch, đường)" },
-        { word: "Enthusiastic", pos: "adj", ipa: "/ɪnˌθjuːziˈæstɪk/", meaning: "nhiệt tình" },
-        { word: "Remarkable", pos: "adj", ipa: "/rɪˈmɑːkəbl/", meaning: "đáng chú ý, xuất sắc, phi thường" },
-        { word: "Special", pos: "adj", ipa: "/ˈspeʃl/", meaning: "đặc biệt" },
-        { word: "Keep secure/confidential", pos: "v", ipa: "—", meaning: "giữ an toàn, bí mật" },
-        { word: "Appreciative of sb/sth", pos: "adj", ipa: "—", meaning: "cảm kích" },
-        { word: "Entrust", pos: "v", ipa: "/ɪnˈtrʌst/", meaning: "ủy thác, giao phó" },
-        { word: "Establish", pos: "v", ipa: "/ɪˈstæblɪʃ/", meaning: "thành lập, thiết lập, củng cố, làm vững chắc" },
-        { word: "Thorough", pos: "adj", ipa: "/ˈθʌrə/", meaning: "tỉ mỉ, cẩn thận, kỹ lưỡng" },
-        { word: "Additional fee", pos: "n", ipa: "—", meaning: "phí phụ thêm" },
-        { word: "Collaborate", pos: "v", ipa: "/kəˈlæbəreɪt/", meaning: "hợp tác" },
-        { word: "Complimentary", pos: "adj", ipa: "/ˌkɒmplɪˈmentri/", meaning: "miễn phí" },
-        { word: "Detailed report", pos: "n", ipa: "—", meaning: "báo cáo chi tiết" },
-        { word: "Reliable", pos: "adj", ipa: "/rɪˈlaɪəbl/", meaning: "đáng tin cậy" },
-        { word: "Attend", pos: "v", ipa: "/əˈtend/", meaning: "tham gia, tham dự" },
-        { word: "Provision", pos: "n", ipa: "/prəˈvɪʒn/", meaning: "điều khoản, đồ dự phòng, đồ dự trữ" },
-        { word: "Would rather do sth", pos: "v", ipa: "—", meaning: "thà làm gì hơn" },
-        { word: "Imperative", pos: "adj", ipa: "/ɪmˈperətɪv/", meaning: "cấp bách" },
-        { word: "Cooperate", pos: "v", ipa: "/kəʊˈɒpəreɪt/", meaning: "hợp tác" },
-        { word: "Mandatory", pos: "adj", ipa: "/ˈmændətəri/", meaning: "bắt buộc" },
-        { word: "Cleaning service", pos: "n", ipa: "—", meaning: "dịch vụ lau dọn" },
-        { word: "Be equipped with", pos: "adj", ipa: "—", meaning: "được trang bị với" },
-        { word: "Identification", pos: "n", ipa: "/aɪˌdentɪfɪˈkeɪʃn/", meaning: "sự nhận diện, giấy tờ tùy thân" },
-        { word: "Enclose", pos: "v", ipa: "/ɪnˈkləʊz/", meaning: "đính kèm" },
-        { word: "As well as", pos: "conj", ipa: "—", meaning: "cũng như" },
-        { word: "Pave the way for", pos: "v", ipa: "—", meaning: "chỉ đường dẫn lối cho" },
-        { word: "Meet demand", pos: "v", ipa: "—", meaning: "đáp ứng nhu cầu" },
-        { word: "Additional charge", pos: "n", ipa: "—", meaning: "phí phụ thêm" },
-        { word: "Suitable", pos: "adj", ipa: "/ˈsuːtəbl/", meaning: "phù hợp" },
-        { word: "Urgent", pos: "adj", ipa: "/ˈɜːdʒənt/", meaning: "khẩn cấp, khẩn thiết" },
-        { word: "Careful", pos: "adj", ipa: "/ˈkeəfl/", meaning: "cẩn thận" },
-        { word: "Rely on sth", pos: "v", ipa: "/rɪˈlaɪ/", meaning: "phụ thuộc, dựa dẫm vào" },
-        { word: "Pertinent", pos: "adj", ipa: "/ˈpɜːtɪnənt/", meaning: "phù hợp, liên quan" },
-        { word: "Exceptional", pos: "adj", ipa: "/ɪkˈsepʃənl/", meaning: "đặc biệt, ngoại lệ, khác thường" },
-      ],
-    },
-  ]);
-
+  const [decks, setDecks] = useState<Deck[]>([]);
   const [deckIndex, setDeckIndex] = useState(0);
   const [tab, setTab] = useState("vocab");
   const [input, setInput] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [practiceIndex, setPracticeIndex] = useState(0);
-  const [rawInput, setRawInput] = useState("");
-  const [deckName, setDeckName] = useState("");
   const [flashFlipped, setFlashFlipped] = useState(false);
 
+  const [correctCount, setCorrectCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
+  const [hasScoredCurrent, setHasScoredCurrent] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadWords();
+  }, []);
+
+  async function loadWords() {
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from("vocab")
+      .select("*")
+      .order("id", { ascending: true });
+
+    if (error) {
+      console.error("Load words error:", error);
+      setLoading(false);
+      return;
+    }
+
+    const deckMap: Record<string, Word[]> = {};
+
+    (data || []).forEach((row: any) => {
+      const name = row.deck || "Default";
+
+      if (!deckMap[name]) deckMap[name] = [];
+
+      deckMap[name].push({
+        word: row.word || "",
+        pos: row.pos || "",
+        ipa: row.ipa || "—",
+        meaning: row.meaning || "",
+      });
+    });
+
+    const newDecks = Object.keys(deckMap).map((name) => ({
+      name,
+      words: deckMap[name],
+    }));
+
+    setDecks(newDecks);
+    setDeckIndex(0);
+    setPracticeIndex(0);
+    setLoading(false);
+  }
+
   const deck = decks[deckIndex];
-  const current = deck.words[practiceIndex];
+  const current = deck?.words?.[practiceIndex];
 
   const speak = (text: string) => {
     const u = new SpeechSynthesisUtterance(text);
@@ -123,62 +89,125 @@ export default function App() {
       .replace(/[()]/g, "")
       .replace(/ /g, "-")}`;
 
+  const resetProgress = () => {
+    setPracticeIndex(0);
+    setInput("");
+    setShowAnswer(false);
+    setFlashFlipped(false);
+    setCorrectCount(0);
+    setWrongCount(0);
+    setAnsweredCount(0);
+    setHasScoredCurrent(false);
+  };
+
   const shuffle = () => {
+    if (!deck) return;
     const shuffled = [...deck.words].sort(() => Math.random() - 0.5);
     const newDecks = [...decks];
     newDecks[deckIndex] = { ...deck, words: shuffled };
     setDecks(newDecks);
-    setPracticeIndex(0);
-    setInput("");
-    setShowAnswer(false);
-    setFlashFlipped(false);
+    resetProgress();
   };
 
   const next = () => {
+    if (!deck) return;
     setPracticeIndex((prev) => (prev + 1) % deck.words.length);
     setInput("");
     setShowAnswer(false);
     setFlashFlipped(false);
+    setHasScoredCurrent(false);
   };
 
   const prev = () => {
+    if (!deck) return;
     setPracticeIndex((prev) => (prev - 1 + deck.words.length) % deck.words.length);
     setInput("");
     setShowAnswer(false);
     setFlashFlipped(false);
+    setHasScoredCurrent(false);
   };
 
-  const check = () => setShowAnswer(true);
+  const check = () => {
+    if (!current) return;
 
-  const importDeck = () => {
-    const lines = rawInput.split("\n").filter((l) => l.trim());
-    const words = lines.map((line) => {
-      const [word, pos, ipa, meaning] = line.split("\t");
-      return { word, pos, ipa, meaning };
-    });
+    if (!hasScoredCurrent) {
+      const isCorrectNow = input.trim().toLowerCase() === current.word.toLowerCase();
+      setAnsweredCount((v) => v + 1);
+      if (isCorrectNow) {
+        setCorrectCount((v) => v + 1);
+      } else {
+        setWrongCount((v) => v + 1);
+      }
+      setHasScoredCurrent(true);
+    }
 
-    const filtered = words.filter((w) => w.word && w.meaning);
-
-    if (filtered.length === 0) return;
-
-    const newDeck = {
-      name: deckName || `Deck ${decks.length + 1}`,
-      words: filtered,
-    };
-
-    setDecks([...decks, newDeck]);
-    setDeckIndex(decks.length);
-    setTab("vocab");
-    setRawInput("");
-    setDeckName("");
-    setPracticeIndex(0);
-    setInput("");
-    setShowAnswer(false);
-    setFlashFlipped(false);
+    setShowAnswer(true);
   };
 
   const isCorrect =
-    showAnswer && input.trim().toLowerCase() === current.word.toLowerCase();
+    !!current &&
+    showAnswer &&
+    input.trim().toLowerCase() === current.word.toLowerCase();
+
+  const accuracy =
+    answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily:
+            "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+          background:
+            "linear-gradient(180deg, #fff7ed 0%, #fdf2f8 30%, #eef2ff 100%)",
+        }}
+      >
+        <div style={{ fontSize: 20, fontWeight: 800 }}>Đang tải dữ liệu...</div>
+      </div>
+    );
+  }
+
+  if (!deck || decks.length === 0) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          margin: 0,
+          padding: 20,
+          fontFamily:
+            "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+          background:
+            "linear-gradient(180deg, #fff7ed 0%, #fdf2f8 30%, #eef2ff 100%)",
+          color: "#111827",
+        }}
+      >
+        <div style={{ maxWidth: 460, margin: "60px auto" }}>
+          <div
+            style={{
+              background: "rgba(255,255,255,0.9)",
+              borderRadius: 28,
+              padding: 24,
+              boxShadow: "0 18px 40px rgba(15,23,42,0.08)",
+              border: "1px solid rgba(255,255,255,0.8)",
+            }}
+          >
+            <div style={{ fontSize: 32, fontWeight: 900, marginBottom: 10 }}>
+              ✨ Vocab Glow
+            </div>
+            <div style={{ color: "#6b7280", lineHeight: 1.6 }}>
+              Chưa có dữ liệu trong Supabase.
+              <br />
+              Bạn thêm từ trong bảng <b>vocab</b> là app sẽ hiện ngay.
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -247,10 +276,7 @@ export default function App() {
               value={deckIndex}
               onChange={(e) => {
                 setDeckIndex(Number(e.target.value));
-                setPracticeIndex(0);
-                setInput("");
-                setShowAnswer(false);
-                setFlashFlipped(false);
+                resetProgress();
               }}
               style={{
                 width: "100%",
@@ -273,7 +299,7 @@ export default function App() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
+              gridTemplateColumns: "repeat(3, 1fr)",
               gap: 8,
               marginTop: 16,
             }}
@@ -282,7 +308,6 @@ export default function App() {
               { key: "vocab", label: "📚 Vocabulary" },
               { key: "practice", label: "✍️ Practice" },
               { key: "flash", label: "🃏 Flashcard" },
-              { key: "import", label: "➕ Import" },
             ].map((item) => (
               <button
                 key={item.key}
@@ -426,7 +451,7 @@ export default function App() {
           </div>
         )}
 
-        {tab === "practice" && (
+        {tab === "practice" && current && (
           <div
             style={{
               background: "rgba(255,255,255,0.9)",
@@ -436,6 +461,32 @@ export default function App() {
               border: "1px solid rgba(255,255,255,0.8)",
             }}
           >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 10,
+                marginBottom: 16,
+              }}
+            >
+              <div style={statCardStyle}>
+                <div style={statLabelStyle}>Đúng</div>
+                <div style={statValueStyle}>{correctCount}</div>
+              </div>
+              <div style={statCardStyle}>
+                <div style={statLabelStyle}>Sai</div>
+                <div style={statValueStyle}>{wrongCount}</div>
+              </div>
+              <div style={statCardStyle}>
+                <div style={statLabelStyle}>Đã làm</div>
+                <div style={statValueStyle}>{answeredCount}</div>
+              </div>
+              <div style={statCardStyle}>
+                <div style={statLabelStyle}>Độ chính xác</div>
+                <div style={statValueStyle}>{accuracy}%</div>
+              </div>
+            </div>
+
             <div
               style={{
                 display: "flex",
@@ -577,7 +628,7 @@ export default function App() {
           </div>
         )}
 
-        {tab === "flash" && (
+        {tab === "flash" && current && (
           <div
             style={{
               background: "rgba(255,255,255,0.9)",
@@ -639,21 +690,6 @@ export default function App() {
                   </div>
                   <div
                     style={{
-                      fontSize: 32,
-                      fontWeight: 900,
-                      lineHeight: 1.25,
-                    }}
-                  >
-                    {current.meaning}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ color: "#6b7280", fontSize: 13, marginBottom: 10 }}>
-                    Back side
-                  </div>
-                  <div
-                    style={{
                       fontSize: 34,
                       fontWeight: 900,
                       lineHeight: 1.2,
@@ -661,8 +697,23 @@ export default function App() {
                   >
                     {current.word}
                   </div>
-                  <div style={{ marginTop: 12, fontSize: 16, color: "#4b5563" }}>
+                  <div style={{ marginTop: 12, fontSize: 16, opacity: 0.9 }}>
                     {current.pos} • {current.ipa}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ color: "#6b7280", fontSize: 13, marginBottom: 10 }}>
+                    Nghĩa tiếng Việt
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 32,
+                      fontWeight: 900,
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {current.meaning}
                   </div>
                 </>
               )}
@@ -696,96 +747,6 @@ export default function App() {
             </div>
           </div>
         )}
-
-        {tab === "import" && (
-          <div
-            style={{
-              background: "rgba(255,255,255,0.9)",
-              borderRadius: 28,
-              padding: 22,
-              boxShadow: "0 18px 40px rgba(15,23,42,0.08)",
-              border: "1px solid rgba(255,255,255,0.8)",
-            }}
-          >
-            <div style={{ fontSize: 30, fontWeight: 900, marginBottom: 8 }}>
-              ➕ Import Deck
-            </div>
-            <div style={{ color: "#6b7280", marginBottom: 16, lineHeight: 1.5 }}>
-              Paste list từ mới vào đây là app tự tạo deck riêng cho bạn.
-            </div>
-
-            <input
-              placeholder="Tên deck, ví dụ: 251-300"
-              value={deckName}
-              onChange={(e) => setDeckName(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "14px 16px",
-                borderRadius: 16,
-                border: "1px solid #d1d5db",
-                fontSize: 15,
-                outline: "none",
-                boxSizing: "border-box",
-                marginBottom: 12,
-              }}
-            />
-
-            <textarea
-              placeholder={`word\tpos\tipa\tmeaning`}
-              value={rawInput}
-              onChange={(e) => setRawInput(e.target.value)}
-              style={{
-                width: "100%",
-                minHeight: 220,
-                padding: 16,
-                borderRadius: 18,
-                border: "1px solid #d1d5db",
-                fontSize: 14,
-                outline: "none",
-                boxSizing: "border-box",
-                resize: "vertical",
-              }}
-            />
-
-            <div
-              style={{
-                marginTop: 12,
-                background: "#f9fafb",
-                border: "1px dashed #d1d5db",
-                padding: 14,
-                borderRadius: 16,
-                color: "#4b5563",
-                fontSize: 13,
-                lineHeight: 1.6,
-              }}
-            >
-              Ví dụ:
-              <br />
-              Policy	n	/ˈpɒləsi/	chính sách
-              <br />
-              Attach	v	/əˈtætʃ/	đính kèm
-            </div>
-
-            <button
-              onClick={importDeck}
-              style={{
-                marginTop: 14,
-                width: "100%",
-                border: "none",
-                borderRadius: 18,
-                padding: "15px 18px",
-                fontWeight: 800,
-                fontSize: 16,
-                color: "white",
-                cursor: "pointer",
-                background: "linear-gradient(135deg, #2563eb, #7c3aed)",
-                boxShadow: "0 14px 30px rgba(99,102,241,0.28)",
-              }}
-            >
-              ➕ Tạo deck mới
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -811,4 +772,23 @@ const ghostButtonStyle: React.CSSProperties = {
   fontWeight: 800,
   fontSize: 16,
   cursor: "pointer",
+};
+
+const statCardStyle: React.CSSProperties = {
+  background: "#ffffff",
+  border: "1px solid #e5e7eb",
+  borderRadius: 18,
+  padding: 14,
+};
+
+const statLabelStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: "#6b7280",
+  marginBottom: 6,
+};
+
+const statValueStyle: React.CSSProperties = {
+  fontSize: 24,
+  fontWeight: 900,
+  color: "#111827",
 };
