@@ -46,7 +46,6 @@ export default function App() {
   useEffect(() => {
     const loadVoices = () => {
       const voices = speechSynthesis.getVoices();
-
       const vi = pickBestVoice("vi", voices);
       const en = pickBestVoice("en", voices);
 
@@ -112,21 +111,27 @@ export default function App() {
 
     if (lang === "vi") {
       return (
-        voices.find((v) => v.lang.toLowerCase() === "vi-vn" && /google|microsoft|apple/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase() === "vi-vn") ||
         voices.find((v) => /google tiếng việt/i.test(v.name)) ||
-        voices.find((v) => /microsoft hoaimy/i.test(v.name)) ||
+        voices.find((v) => /microsoft hoaimy|linh/i.test(v.name)) ||
         voices.find((v) => /vietnamese|tiếng việt|vietnam/i.test(v.name)) ||
         voices.find((v) => v.lang.toLowerCase().startsWith("vi")) ||
         null
       );
     }
 
+    const englishVoices = voices.filter((v) =>
+      v.lang.toLowerCase().startsWith("en")
+    );
+
+    if (!englishVoices.length) return null;
+
     return (
-      voices.find((v) => v.lang.toLowerCase() === "en-us" && /google|microsoft|apple/i.test(v.name)) ||
-      voices.find((v) => /google us english/i.test(v.name)) ||
-      voices.find((v) => /samantha|aria|jenny|davis/i.test(v.name)) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
-      null
+      englishVoices.find((v) => v.lang.toLowerCase() === "en-us") ||
+      englishVoices.find((v) => v.lang.toLowerCase() === "en-gb") ||
+      englishVoices.find((v) => /google/i.test(v.name)) ||
+      englishVoices.find((v) => /microsoft|aria|jenny|davis|samantha/i.test(v.name)) ||
+      englishVoices[0]
     );
   }
 
@@ -246,7 +251,16 @@ export default function App() {
     }
 
     return () => clearAutoTimer();
-  }, [autoPlay, tab, deck, current, flashFlipped, frontDelay, backDelay, voicesReady]);
+  }, [
+    autoPlay,
+    tab,
+    deck,
+    current,
+    flashFlipped,
+    frontDelay,
+    backDelay,
+    voicesReady,
+  ]);
 
   useEffect(() => {
     if (tab === "flash" && flashcardRef.current) {
@@ -782,7 +796,9 @@ export default function App() {
               <div style={{ display: "flex", gap: 8 }}>
                 <button
                   onClick={() =>
-                    flashFlipped ? speak(current.meaning, "vi") : speak(current.word, "en")
+                    flashFlipped
+                      ? speak(current.meaning, "vi")
+                      : speak(current.word, "en")
                   }
                   style={iconButtonStyle}
                 >
@@ -823,8 +839,11 @@ export default function App() {
               <button
                 onClick={() => {
                   speechSynthesis.cancel();
-                  if (flashFlipped) speak(current.meaning, "vi");
-                  else speak(current.word, "en");
+                  if (flashFlipped) {
+                    speak(current.meaning, "vi");
+                  } else {
+                    speak(current.word, "en");
+                  }
                 }}
                 style={ghostButtonStyle}
               >
