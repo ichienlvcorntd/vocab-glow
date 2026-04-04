@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 
 type Word = {
@@ -28,8 +28,39 @@ export default function App() {
   const [hasScoredCurrent, setHasScoredCurrent] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [frontDelay, setFrontDelay] = useState(2200);
+  const [backDelay, setBackDelay] = useState(2200);
+
+  const [voicesReady, setVoicesReady] = useState(false);
+  const [viVoiceName, setViVoiceName] = useState("Đang tìm...");
+  const [enVoiceName, setEnVoiceName] = useState("Đang tìm...");
+
+  const flashcardRef = useRef<HTMLDivElement | null>(null);
+  const autoTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     loadWords();
+  }, []);
+
+  useEffect(() => {
+    const loadVoices = () => {
+      const voices = speechSynthesis.getVoices();
+
+      const vi = pickBestVoice("vi", voices);
+      const en = pickBestVoice("en", voices);
+
+      setViVoiceName(vi ? `${vi.name} (${vi.lang})` : "Không thấy voice tiếng Việt tốt");
+      setEnVoiceName(en ? `${en.name} (${en.lang})` : "Không thấy voice tiếng Anh tốt");
+      setVoicesReady(true);
+    };
+
+    loadVoices();
+    speechSynthesis.onvoiceschanged = loadVoices;
+
+    return () => {
+      speechSynthesis.onvoiceschanged = null;
+    };
   }, []);
 
   async function loadWords() {
@@ -75,12 +106,55 @@ export default function App() {
   const deck = decks[deckIndex];
   const current = deck?.words?.[practiceIndex];
 
-  const speak = (text: string) => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
-    u.rate = 0.95;
+  function pickBestVoice(lang: "en" | "vi", voicesParam?: SpeechSynthesisVoice[]) {
+    const voices = voicesParam || speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    if (lang === "vi") {
+      return (
+        voices.find((v) => v.lang.toLowerCase() === "vi-vn" && /google|microsoft|apple/i.test(v.name)) ||
+        voices.find((v) => /google tiếng việt/i.test(v.name)) ||
+        voices.find((v) => /microsoft hoaimy/i.test(v.name)) ||
+        voices.find((v) => /vietnamese|tiếng việt|vietnam/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith("vi")) ||
+        null
+      );
+    }
+
+    return (
+      voices.find((v) => v.lang.toLowerCase() === "en-us" && /google|microsoft|apple/i.test(v.name)) ||
+      voices.find((v) => /google us english/i.test(v.name)) ||
+      voices.find((v) => /samantha|aria|jenny|davis/i.test(v.name)) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
+      null
+    );
+  }
+
+  const speak = (text: string, lang: "en" | "vi" = "en") => {
+    if (!text?.trim()) return;
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = pickBestVoice(lang);
+
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = lang === "vi" ? "vi-VN" : "en-US";
+    }
+
+    utterance.rate = lang === "vi" ? 0.9 : 0.95;
+    utterance.pitch = 1;
+
     speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    speechSynthesis.speak(utterance);
+  };
+
+  const clearAutoTimer = () => {
+    if (autoTimerRef.current) {
+      window.clearTimeout(autoTimerRef.current);
+      autoTimerRef.current = null;
+    }
   };
 
   const oxford = (w: string) =>
@@ -90,6 +164,9 @@ export default function App() {
       .replace(/ /g, "-")}`;
 
   const resetProgress = () => {
+    clearAutoTimer();
+    speechSynthesis.cancel();
+    setAutoPlay(false);
     setPracticeIndex(0);
     setInput("");
     setShowAnswer(false);
@@ -111,6 +188,8 @@ export default function App() {
 
   const next = () => {
     if (!deck) return;
+    clearAutoTimer();
+    speechSynthesis.cancel();
     setPracticeIndex((prev) => (prev + 1) % deck.words.length);
     setInput("");
     setShowAnswer(false);
@@ -120,6 +199,8 @@ export default function App() {
 
   const prev = () => {
     if (!deck) return;
+    clearAutoTimer();
+    speechSynthesis.cancel();
     setPracticeIndex((prev) => (prev - 1 + deck.words.length) % deck.words.length);
     setInput("");
     setShowAnswer(false);
@@ -143,6 +224,51 @@ export default function App() {
 
     setShowAnswer(true);
   };
+
+  useEffect(() => {
+    clearAutoTimer();
+
+    if (!autoPlay || tab !== "flash" || !deck || !current || !voicesReady) return;
+
+    if (!flashFlipped) {
+      speak(current.word, "en");
+
+      autoTimerRef.current = window.setTimeout(() => {
+        setFlashFlipped(true);
+      }, frontDelay);
+    } else {
+      speak(current.meaning, "vi");
+
+      autoTimerRef.current = window.setTimeout(() => {
+        setPracticeIndex((prev) => (prev + 1) % deck.words.length);
+        setFlashFlipped(false);
+      }, backDelay);
+    }
+
+    return () => clearAutoTimer();
+  }, [autoPlay, tab, deck, current, flashFlipped, frontDelay, backDelay, voicesReady]);
+
+  useEffect(() => {
+    if (tab === "flash" && flashcardRef.current) {
+      flashcardRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [tab, practiceIndex, flashFlipped]);
+
+  useEffect(() => {
+    return () => {
+      speechSynthesis.cancel();
+      clearAutoTimer();
+    };
+  }, []);
+
+  useEffect(() => {
+    speechSynthesis.cancel();
+    clearAutoTimer();
+    setAutoPlay(false);
+  }, [tab, deckIndex]);
 
   const isCorrect =
     !!current &&
@@ -428,7 +554,7 @@ export default function App() {
                   </div>
 
                   <div style={{ display: "flex", gap: 8 }}>
-                    <button onClick={() => speak(w.word)} style={iconButtonStyle}>🔊</button>
+                    <button onClick={() => speak(w.word, "en")} style={iconButtonStyle}>🔊</button>
                     <a href={oxford(w.word)} target="_blank" rel="noreferrer">
                       <button style={iconButtonStyle}>🔗</button>
                     </a>
@@ -503,7 +629,7 @@ export default function App() {
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={() => speak(current.word)} style={iconButtonStyle}>🔊</button>
+                <button onClick={() => speak(current.word, "en")} style={iconButtonStyle}>🔊</button>
                 <a href={oxford(current.word)} target="_blank" rel="noreferrer">
                   <button style={iconButtonStyle}>🔗</button>
                 </a>
@@ -654,7 +780,14 @@ export default function App() {
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={() => speak(current.word)} style={iconButtonStyle}>🔊</button>
+                <button
+                  onClick={() =>
+                    flashFlipped ? speak(current.meaning, "vi") : speak(current.word, "en")
+                  }
+                  style={iconButtonStyle}
+                >
+                  🔊
+                </button>
                 <a href={oxford(current.word)} target="_blank" rel="noreferrer">
                   <button style={iconButtonStyle}>🔗</button>
                 </a>
@@ -662,7 +795,119 @@ export default function App() {
             </div>
 
             <div
-              onClick={() => setFlashFlipped(!flashFlipped)}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 10,
+                marginBottom: 16,
+              }}
+            >
+              <button
+                onClick={() => setAutoPlay((v) => !v)}
+                style={{
+                  border: "none",
+                  borderRadius: 18,
+                  padding: "15px 16px",
+                  background: autoPlay
+                    ? "linear-gradient(135deg, #ef4444, #f97316)"
+                    : "linear-gradient(135deg, #10b981, #2563eb)",
+                  color: "white",
+                  fontWeight: 800,
+                  fontSize: 16,
+                  cursor: "pointer",
+                }}
+              >
+                {autoPlay ? "⏸ Stop Auto" : "▶ Auto EN → VI"}
+              </button>
+
+              <button
+                onClick={() => {
+                  speechSynthesis.cancel();
+                  if (flashFlipped) speak(current.meaning, "vi");
+                  else speak(current.word, "en");
+                }}
+                style={ghostButtonStyle}
+              >
+                🔊 Đọc lại
+              </button>
+            </div>
+
+            <div
+              style={{
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: 20,
+                padding: 14,
+                marginBottom: 16,
+              }}
+            >
+              <div style={{ fontWeight: 800, marginBottom: 10 }}>
+                ⚙️ Auto đọc 2 mặt
+              </div>
+
+              <label style={{ display: "grid", gap: 6, marginBottom: 12 }}>
+                <span style={{ fontWeight: 600 }}>
+                  Mặt tiếng Anh: {Math.round(frontDelay / 100) / 10}s
+                </span>
+                <input
+                  type="range"
+                  min={1000}
+                  max={5000}
+                  step={200}
+                  value={frontDelay}
+                  onChange={(e) => setFrontDelay(Number(e.target.value))}
+                />
+              </label>
+
+              <label style={{ display: "grid", gap: 6, marginBottom: 12 }}>
+                <span style={{ fontWeight: 600 }}>
+                  Mặt tiếng Việt: {Math.round(backDelay / 100) / 10}s
+                </span>
+                <input
+                  type="range"
+                  min={1000}
+                  max={5000}
+                  step={200}
+                  value={backDelay}
+                  onChange={(e) => setBackDelay(Number(e.target.value))}
+                />
+              </label>
+
+              <div style={voiceInfoStyle}>
+                <div><b>EN voice:</b> {enVoiceName}</div>
+                <div style={{ marginTop: 4 }}><b>VI voice:</b> {viVoiceName}</div>
+              </div>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 8,
+                  marginTop: 10,
+                }}
+              >
+                <button
+                  onClick={() => speak("Xin chào, đây là giọng tiếng Việt.", "vi")}
+                  style={smallButtonStyle}
+                >
+                  Test giọng Việt
+                </button>
+                <button
+                  onClick={() => speak("Hello, this is the English voice.", "en")}
+                  style={smallButtonStyle}
+                >
+                  Test giọng Anh
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={flashcardRef}
+              onClick={() => {
+                clearAutoTimer();
+                speechSynthesis.cancel();
+                setFlashFlipped(!flashFlipped);
+              }}
               style={{
                 minHeight: 270,
                 borderRadius: 28,
@@ -686,7 +931,7 @@ export default function App() {
               {!flashFlipped ? (
                 <>
                   <div style={{ opacity: 0.8, fontSize: 13, marginBottom: 10 }}>
-                    Tap to flip
+                    English side
                   </div>
                   <div
                     style={{
@@ -729,7 +974,11 @@ export default function App() {
             >
               <button onClick={prev} style={ghostButtonStyle}>← Prev</button>
               <button
-                onClick={() => setFlashFlipped(!flashFlipped)}
+                onClick={() => {
+                  clearAutoTimer();
+                  speechSynthesis.cancel();
+                  setFlashFlipped(!flashFlipped);
+                }}
                 style={{
                   border: "none",
                   borderRadius: 18,
@@ -772,6 +1021,27 @@ const ghostButtonStyle: React.CSSProperties = {
   fontWeight: 800,
   fontSize: 16,
   cursor: "pointer",
+};
+
+const smallButtonStyle: React.CSSProperties = {
+  border: "1px solid #dbe3f0",
+  borderRadius: 14,
+  padding: "10px 12px",
+  background: "white",
+  color: "#334155",
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const voiceInfoStyle: React.CSSProperties = {
+  background: "#ffffff",
+  border: "1px solid #e5e7eb",
+  borderRadius: 14,
+  padding: 12,
+  fontSize: 12,
+  color: "#475569",
+  lineHeight: 1.5,
 };
 
 const statCardStyle: React.CSSProperties = {
